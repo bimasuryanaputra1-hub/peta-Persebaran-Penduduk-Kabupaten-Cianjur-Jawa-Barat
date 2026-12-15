@@ -1,0 +1,176 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Peta Persebaran Penduduk Kabupaten Cianjur</title>
+
+<link rel="stylesheet"
+href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+<style>
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f5f5f5;
+}
+
+header {
+  background: #14532d;
+  color: white;
+  padding: 18px;
+  text-align: center;
+}
+
+header h2 {
+  margin: 0 0 8px;
+}
+
+header p {
+  margin: 0;
+}
+
+#map {
+  height: 78vh;
+  width: 100%;
+}
+
+.legend {
+  background: white;
+  padding: 12px;
+  line-height: 23px;
+  border-radius: 6px;
+  box-shadow: 0 1px 6px #999;
+}
+
+.legend i {
+  width: 16px;
+  height: 16px;
+  float: left;
+  margin-right: 8px;
+  opacity: 0.8;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h2>PETA PERSEBARAN PENDUDUK</h2>
+  <p>Kabupaten Cianjur, Provinsi Jawa Barat</p>
+</header>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+// Membuat peta Kabupaten Cianjur
+const map = L.map('map').setView([-6.82, 107.14], 10);
+
+// Peta dasar
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap'
+}).addTo(map);
+
+// Warna berdasarkan jumlah penduduk
+function getColor(jumlah) {
+  return jumlah > 250000 ? '#800026' :
+         jumlah > 200000 ? '#BD0026' :
+         jumlah > 150000 ? '#E31A1C' :
+         jumlah > 100000 ? '#FC4E2A' :
+         jumlah > 50000  ? '#FD8D3C' :
+                           '#FEB24C';
+}
+
+// Tampilan batas kecamatan
+function style(feature) {
+  return {
+    fillColor: getColor(
+      Number(feature.properties.jumlah_penduduk) || 0
+    ),
+    weight: 1.5,
+    opacity: 1,
+    color: '#333',
+    fillOpacity: 0.7
+  };
+}
+
+// Mengambil data GeoJSON
+fetch('data/kecamatan-cianjur.geojson')
+.then(response => {
+  if (!response.ok) {
+    throw new Error('File GeoJSON tidak ditemukan');
+  }
+  return response.json();
+})
+.then(data => {
+
+  const wilayah = L.geoJSON(data, {
+    style: style,
+
+    onEachFeature: function(feature, layer) {
+
+      const nama =
+        feature.properties.nama_kecamatan || 'Tidak diketahui';
+
+      const jumlah =
+        Number(feature.properties.jumlah_penduduk) || 0;
+
+      layer.bindPopup(
+        '<b>Kecamatan ' + nama + '</b><br>' +
+        'Jumlah penduduk: ' +
+        jumlah.toLocaleString('id-ID') + ' jiwa'
+      );
+
+      layer.bindTooltip(nama);
+
+      layer.on({
+        mouseover: function(e) {
+          e.target.setStyle({
+            weight: 3,
+            color: '#000',
+            fillOpacity: 0.9
+          });
+        },
+        mouseout: function(e) {
+          wilayah.resetStyle(e.target);
+        }
+      });
+    }
+  }).addTo(map);
+
+  map.fitBounds(wilayah.getBounds());
+
+})
+.catch(error => {
+  console.error(error);
+  alert('Data batas kecamatan belum tersedia. Periksa file GeoJSON.');
+});
+
+// Legenda
+const legend = L.control({position: 'bottomright'});
+
+legend.onAdd = function() {
+  const div = L.DomUtil.create('div', 'legend');
+
+  div.innerHTML = `
+    <b>Jumlah Penduduk</b><br>
+    <i style="background:#800026"></i> >250.000<br>
+    <i style="background:#BD0026"></i> 200.001–250.000<br>
+    <i style="background:#E31A1C"></i> 150.001–200.000<br>
+    <i style="background:#FC4E2A"></i> 100.001–150.000<br>
+    <i style="background:#FD8D3C"></i> 50.001–100.000<br>
+    <i style="background:#FEB24C"></i> ≤50.000
+  `;
+
+  return div;
+};
+
+legend.addTo(map);
+
+</script>
+</body>
+</html>
